@@ -113,6 +113,23 @@ ggplot_dag(small, node_color = "stage", node_size = "n", edge_width = "n")
 
 If grouping would make a loop, with a group that depends on another group that depends back on it, `dag_collapse()` stops with an error that names the groups and the edges. The names `row`, `col`, `x`, `y` and `color_index` can't be used for a node column, because the layout keeps them for its own. For a `targets` pipeline, see `tar_ggplot(collapse_by = )`.
 
+## Boxes around a node column
+
+`cluster_by` keeps every node, and draws a rounded box around the labels of the nodes that share a value of a column, with the value written to the right. The nodes of a group are placed in consecutive rows where the graph allows it. The style of the boxes and titles is a `style_metro()` argument (`cluster_fill`, `cluster_title_font_color`, ...), and a title colored by the same column as the nodes takes their color:
+
+```{r}
+#| label: cluster
+#| fig-alt: "The six-node graph in three grey boxes, one per stage: raw, clean and tidy in data, fit and eval in model, and report in report. Each stage has a color, shared by its nodes and its title to the right of the box, and named in a legend."
+ggplot_dag(
+  stages,
+  cluster_by = "stage",
+  node_color = "stage",
+  style = style_metro(cluster_title_font_color = "stage")
+)
+```
+
+A node with no value (`NA` or `""`) is in no box. `cluster_by` goes to `ggplot_dag()` for a `dag` only: for a layout made earlier with `dag_layout()`, give it to `dag_layout(dag, cluster_by = )`, which also returns the boxes as data (`clusters`). For a `targets` pipeline, see `tar_ggplot(cluster_by = )`.
+
 ## A `tar_network()`-shaped list
 
 `as_dag()` also accepts the list `targets::tar_network()` returns directly (`tar_dag()` is a thin wrapper around exactly this) - useful for a network object saved from another project, without needing that project's `_targets.R` or store on hand:

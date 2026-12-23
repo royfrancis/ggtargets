@@ -238,7 +238,7 @@ ggplot_dag(dag, style = style_metro(minimal_width = 900))
 
 ## A dark background
 
-`style_metro()` doesn't have a `background` argument - the background comes from `dag_theme()`'s `plot.background`/`panel.background`, added after `dag_layers()`. Match `node_stroke`, `bridge_color` and `label_font_color` to the background for a legible dark-mode variant, the way dagviz's own dark-style example does:
+`style_metro()` doesn't have a `background` argument - the background comes from `dag_theme()`'s `plot.background`/`panel.background`, added after `dag_layers()`. Match `node_stroke`, `bridge_color` and `label_font_color` to the background for a legible dark-mode variant, the way dagviz's own dark-style example does (with `cluster_by`, also `cluster_fill`, whose default is a light grey):
 
 ```{r}
 #| label: dark
@@ -279,6 +279,70 @@ ggplot_dag(
     edge_stroke_width = 4
   )
 )
+```
+
+## Cluster boxes
+
+With `cluster_by` (see the Clustering a pipeline article on the package website), the nodes that share a value of a column get a box around their labels, and the value is written to the right of it. The box and the title have their own `style_metro()` arguments, here against a node column `group`:
+
+```{r}
+#| label: cluster-dag
+grouped <- as_dag(
+  data.frame(from = c("a", "a", "b", "c"), to = c("b", "c", "d", "d")),
+  nodes = data.frame(
+    name = c("a", "b", "c", "d"),
+    group = c("first", "middle", "middle", "last")
+  )
+)
+```
+
+```{r}
+#| label: cluster-default
+#| fig-alt: "The graph in three light grey boxes with rounded corners: a in first, b and c in middle, d in last, each with its name in bold to the right of its box."
+ggplot_dag(grouped, cluster_by = "group")
+```
+
+`cluster_fill` is the fill (`NA` for none), `cluster_stroke`, `cluster_stroke_width` and `cluster_linetype` the border (none by default), `cluster_alpha` the transparency of the fill, `cluster_radius` the roundness of the corners (`0` for square ones), and `cluster_padding` the space between the box and its labels, one number or `c(horizontal, vertical)`. The vertical space is kept so that the boxes of neighboring rows don't touch:
+
+```{r}
+#| label: cluster-box
+#| fig-alt: "The same three boxes in pale yellow with a thick dashed orange border, more rounded and with more room around the labels."
+ggplot_dag(
+  grouped,
+  cluster_by = "group",
+  style = style_metro(
+    cluster_fill = "lightyellow",
+    cluster_stroke = "orange",
+    cluster_stroke_width = 2,
+    cluster_linetype = "dashed",
+    cluster_radius = 8,
+    cluster_padding = c(10, 0)
+  )
+)
+```
+
+The title takes `cluster_title_font_family`, `cluster_title_font_size`, `cluster_title_font_face` (bold by default), `cluster_title_font_color` (a color, or a node column to take the color of its nodes) and `cluster_title_gap`, its distance from the box. `NULL` for the family, size and color is the node labels' own. `cluster_title = FALSE` leaves the titles out:
+
+```{r}
+#| label: cluster-title
+#| fig-alt: "The same three boxes with no fill and a thin grey border, with italic grey titles a little further from the boxes."
+ggplot_dag(
+  grouped,
+  cluster_by = "group",
+  style = style_metro(
+    cluster_fill = NA,
+    cluster_stroke = "grey40",
+    cluster_title_font_face = "italic",
+    cluster_title_font_color = "grey30",
+    cluster_title_gap = 14
+  )
+)
+```
+
+```{r}
+#| label: cluster-no-title
+#| fig-alt: "The three light grey boxes with no titles."
+ggplot_dag(grouped, cluster_by = "group", style = style_metro(cluster_title = FALSE))
 ```
 
 ## Leaving nodes out

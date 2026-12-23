@@ -409,7 +409,7 @@ ggplot_dag(
 
 ## Collapsed graphs
 
-`tar_ggplot(collapse_by = )` and `dag_collapse()` merge the nodes that share a value of a column into one node, labeled with how many it stands for, and draw one edge for each pair of groups. See the [Collapsing a pipeline](collapsing.html) article for how stages are set and what can go wrong.
+`tar_ggplot(collapse_by = )` and `dag_collapse()` merge the nodes that share a value of a column into one node, labeled with how many it stands for, and draw one edge for each pair of groups. See the [Collapsing a pipeline](collapsing.html) article for how stages are set and what can go wrong. To keep every target and draw a box around each stage instead, see [Clustering a pipeline](clustering.html).
 
 ### `analysis` by stage
 

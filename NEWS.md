@@ -1,3 +1,52 @@
+# ggtargets 0.0.0.9002
+
+## Clusters
+
+- `cluster_by` (in `tar_ggplot()`, `ggplot_dag()` and `dag_layout()`) draws
+  a rounded box around the labels of the nodes that share a value of a node
+  column, with the value written to the right of the box as a title. Unlike
+  `collapse_by`, every node stays on the plot. The layout places the nodes
+  of a cluster in consecutive rows where the graph allows it: if the
+  graph of the clusters has no loop, each cluster gets one box. Otherwise
+  the nodes are kept together as far as possible, and a cluster that is
+  split gets one box for each run of rows, with its title on the largest.
+  The labels of a box are lined up at its right-most one, and the leader
+  lines of the nodes that moved are extended to match. A node with no value
+  (`NA` or `""`) is in no cluster. For a `targets` pipeline, any column of
+  `tar_dag()`'s result works: `description` (the stage), `status` or
+  `type`, or a column of your own. See "Clustering a pipeline by stage" in
+  `?tar_ggplot` and the "Clustering a pipeline" article.
+- The boxes and titles are styled with new `style_metro()` arguments:
+  `cluster_fill` (default light grey), `cluster_stroke`,
+  `cluster_stroke_width`, `cluster_linetype`, `cluster_alpha`,
+  `cluster_radius` (rounded corners), `cluster_padding`, `cluster_title`
+  (`FALSE` leaves the titles out), `cluster_title_font_family`,
+  `cluster_title_font_size`, `cluster_title_font_face` (bold),
+  `cluster_title_font_color` and `cluster_title_gap`. The title color can be
+  the name of a node column, to color each title like the nodes of that
+  column (`cluster_title_font_color = "description"` with
+  `node_color = "description"`).
+- `dag_layout()` now also returns `clusters` (one row per box) and
+  `cluster_paths` (the boxes' outlines), both with zero rows without
+  `cluster_by`, and the plot's right edge reaches the boxes and titles.
+  The numeric `cluster_*` arguments must be finite: `Inf` is an error.
+  `ggplot_dag(cluster_by =)` needs a `dag`: for a `dag_layout`, give
+  `cluster_by` to `dag_layout()`. Without `cluster_by` nothing changes:
+  the layout and the plot are the same as before.
+
+## Installation
+
+- `ggtargets` can be installed with pixi or conda from the prefix.dev
+  channel (`r-ggtargets`), built from `conda.recipe/` when a `v*` tag is
+  pushed. See the README.
+
+## Skill
+
+- Added a `ggtargets` skill for AI coding assistants
+  (`skills/ggtargets/SKILL.md`): which function to use, the arguments, and
+  the errors to expect. It is in the repository only, not in the installed
+  package.
+
 # ggtargets 0.0.0.9001
 
 ## Collapse graph
@@ -125,3 +174,6 @@ Initial release.
   draw order within dagviz's own SVG groups. The one deliberate
   difference is the width of the plot, which is fitted to the labels by
   default (see above); with `minimal_width = 500` the view box matches too.
+  The reference SVG fixtures were removed from the test suite once the port
+  was verified, and `cluster_by` (0.0.0.9002) deliberately changes the order
+  of the rows; without it, the layout is still the one verified here.

@@ -281,3 +281,15 @@ tar_ggplot(collapse_by = "description", node_size = "n", edge_width = "n")
 ```
 
 The "Collapsing a pipeline" article on the package website covers this in more detail: per-target descriptions, `tarchetypes::tar_map()`, coloring the collapsed graph by build status, and what happens when stages depend on each other both ways.
+
+## Clustering the graph
+
+Collapsing hides the targets of a stage. To keep every target on the plot and still show the stages, `cluster_by = "description"` places the targets of a stage in consecutive rows, draws a rounded box behind their labels, and writes the stage to the right of the box:
+
+```{r}
+#| label: clusters-plot
+#| fig-alt: "The pipeline of six targets, one per row, in three grey boxes with a title to the right of each: raw_data, clean_data and features in ingest, fit_mean and fit_median in model, and report_text in report."
+tar_ggplot(cluster_by = "description")
+```
+
+The look of the boxes and titles is set with the `cluster_*` arguments of `style_metro()`, and a title can be colored by a column or left out. The "Clustering a pipeline" article on the package website is a tutorial for all of it: styling, grouping by build status or by a column of your own, and what happens when the dependencies don't let a group be in consecutive rows.

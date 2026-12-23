@@ -81,7 +81,7 @@ articles:
 
 - title: Using ggtargets
   navbar: Usage
-  contents: [articles/colors, customizing, articles/collapsing, articles/ggplot2-integration, other-inputs]
+  contents: [articles/colors, customizing, articles/collapsing, articles/clustering, articles/ggplot2-integration, other-inputs]
 
 - title: Examples
   navbar: Examples

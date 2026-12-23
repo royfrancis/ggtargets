@@ -145,6 +145,39 @@ dag5 <- as_dag(
 ggplot_dag(dag5)
 ```
 
+## Clusters
+
+`cluster_by` changes two things. First, the row order: with the default order, the nodes of a group can be anywhere. Here, `a` and `c` are in one group and `b` and `d` in another, and none of them is connected:
+
+```{r}
+#| label: cluster-default
+#| fig-alt: "Four unconnected nodes a, b, c, d, one per row, in the order they are given."
+grouped <- as_dag(
+  data.frame(from = character(), to = character()),
+  nodes = data.frame(
+    name = c("a", "b", "c", "d"),
+    group = c("x", "y", "x", "y")
+  )
+)
+ggplot_dag(grouped)
+```
+
+With `cluster_by`, the nodes of a group are placed together. If the graph of the groups has no loop (a group that depends on another group that depends back on it), that is always possible, and the groups are in the order of their first node. Otherwise, the order keeps a group together where it can: of the nodes that are ready to be placed it takes the first one in the group of the node it just placed, and otherwise the first one, as before. A group that is still split gets one box for each run of rows, and its title goes with the largest. Without `cluster_by`, or with all nodes in one group, the order is the same as before.
+
+Second, the labels. A label is where its row's lanes end, so the labels of a group are not in one column. To make one box that covers them and nothing else, they are lined up at the right-most one, and the leader lines of the nodes that moved are extended to match. The boxes and titles are in the layout as data, in `clusters` (one row per box) and `cluster_paths` (the outlines):
+
+```{r}
+#| label: cluster-boxes
+#| fig-alt: "The same four nodes, in the order a, c, b, d: a and c in one grey box with the title x, b and d in another with the title y."
+ggplot_dag(grouped, cluster_by = "group")
+```
+
+```{r}
+#| label: cluster-layout
+lay <- dag_layout(grouped, cluster_by = "group")
+lay$clusters
+```
+
 ## Putting it together
 
 A larger graph combines all of the above - several lanes open and close, arcs and bridges appear wherever a connection doesn't run straight down:

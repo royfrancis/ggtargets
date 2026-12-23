@@ -135,6 +135,16 @@ withr::with_dir(withr::local_tempdir(), {
 
 See the "Collapsing a pipeline by stage" section of `?tar_ggplot` for the details, and for a column of your own instead of `description`.
 
+In the same pipeline's project folder, `cluster_by` keeps every target on the plot instead, and draws a box around the labels of the targets that share a value of a column, titled with it. The targets of a group are placed in consecutive rows, and `style_metro()` has the fill, border, corner radius and title options (`cluster_fill`, `cluster_title`, ...):
+
+```r
+tar_ggplot(cluster_by = "description")
+```
+
+![](man/figures/README-targets-clusters-1.png)
+
+See the "Clustering a pipeline by stage" section of `?tar_ggplot`.
+
 ## Example: any directed acyclic graph
 
 `ggplot_dag()`/`as_dag()` work with any edge-list data frame, not just a `targets` pipeline:
@@ -148,7 +158,7 @@ ggplot_dag(as_dag(edges, nodes = nodes), node_color = "type")
 ![](man/figures/README-dataframe-example-1.png)
 
 See `vignette("ggtargets")` to get started, and `browseVignettes("ggtargets")` for more (customizing the style, other inputs, how the layout works). A few more articles
-(collapsing a pipeline, colors, working with ggplot2, a gallery) are pkgdown-only for now, since the package doesn't ship them to keep install-time dependencies light - build the site locally with `pkgdown::build_site()` to read them.
+(collapsing a pipeline, clustering a pipeline, colors, working with ggplot2, a gallery) are pkgdown-only for now, since the package doesn't ship them to keep install-time dependencies light - build the site locally with `pkgdown::build_site()` to read them.
 
 ## Acknowledgements
 

@@ -1,0 +1,341 @@
+---
+title: "Clustering a pipeline"
+---
+
+```{r}
+#| include: false
+run_targets <- requireNamespace("targets", quietly = TRUE) &&
+  requireNamespace("withr", quietly = TRUE)
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = run_targets,
+  fig.width = 6,
+  fig.height = 3.2,
+  dpi = 120
+)
+# size each plot chunk from the plot itself (ggtargets::dag_size()), so
+# nodes, lines and text look the same in every figure
+knitr::opts_hooks$set(dag_fig = function(options) {
+  code <- paste(options$code, collapse = "\n")
+  if (!isTRUE(options$eval) || !grepl("ggplot_dag|tar_ggplot", code)) {
+    return(options)
+  }
+  seed <- if (exists(".Random.seed", globalenv())) {
+    get(".Random.seed", globalenv())
+  }
+  wd <- getwd()
+  on.exit({
+    setwd(wd)
+    if (is.null(seed)) {
+      suppressWarnings(rm(".Random.seed", envir = globalenv()))
+    } else {
+      assign(".Random.seed", seed, globalenv())
+    }
+  })
+  root <- knitr::opts_knit$get("root.dir")
+  if (!is.null(root)) {
+    setwd(root)
+  }
+  size <- tryCatch(
+    {
+      p <- eval(parse(text = code), new.env(parent = knitr::knit_global()))
+      if (ggplot2::is_ggplot(p) && !inherits(p, "patchwork")) {
+        ggtargets::dag_size(p)
+      }
+    },
+    error = function(e) NULL
+  )
+  if (!is.null(size)) {
+    options$fig.width <- size[["width"]]
+    options$fig.height <- size[["height"]]
+  }
+  options
+})
+knitr::opts_chunk$set(dag_fig = TRUE)
+if (run_targets) {
+  proj_dir <- tempfile("ggtargets-clustering-")
+  dir.create(proj_dir)
+  knitr::opts_knit$set(root.dir = proj_dir)
+}
+```
+
+```{r}
+#| label: setup
+library(ggtargets)
+library(targets)
+```
+
+A pipeline with a lot of targets is easier to read when the targets that belong together are drawn together. `cluster_by` puts a box around the targets that share a value of a column, and writes that value next to the box, like a station group on a metro map. Unlike `collapse_by`, which merges the targets of a stage into one node (see [Collapsing a pipeline](collapsing.html)), `cluster_by` keeps every target on the plot, and the boxes only group them.
+
+This article builds up from a pipeline of three stages to styling the boxes, coloring them, and grouping by something other than a stage.
+
+## A pipeline with stages
+
+Where does the grouping column come from? `targets` has no tag or category field for a target, but it has one free-form text field, `description`. `tar_ggplot()` and `tar_dag()` return it as a column, so `cluster_by = "description"` works as it is, exactly as `collapse_by = "description"` does. `tar_option_set(description = )` sets it for every target defined after it, so a stage is written once, for a block of targets. (The [collapsing article](collapsing.html#where-the-stages-come-from) has the details and the pitfalls.)
+
+The pipeline below has three stages, ingest, model and report, and a `config` target that has no stage. `params`, in the model stage, depends on nothing, so it is a first-row target like those of the ingest stage:
+
+```{r}
+#| label: pipeline
+tar_script({
+  load_raw <- function(seed) {
+    set.seed(seed)
+    rnorm(20)
+  }
+  # its own loader, so that a later edit touches only raw_b
+  load_b <- function() {
+    set.seed(2)
+    rnorm(20)
+  }
+  clean <- function(x) x[abs(x) < 3]
+  combine2 <- function(a, b) c(a, b)
+  fit <- function(x, shift = 0) mean(x) + shift
+  render <- function(x, y) paste(round(mean(x), 3), round(mean(y), 3))
+
+  config_targets <- list(tar_target(config, list(shift = 1)))
+
+  tar_option_set(description = "ingest")
+  ingest_targets <- list(
+    tar_target(raw_a, load_raw(1)),
+    tar_target(raw_b, load_b()),
+    tar_target(clean_a, clean(raw_a)),
+    tar_target(clean_b, clean(raw_b))
+  )
+
+  tar_option_set(description = "model")
+  model_targets <- list(
+    tar_target(params, list(shift = 2)),
+    tar_target(features, combine2(clean_a, clean_b)),
+    tar_target(fit_1, fit(features, config$shift)),
+    tar_target(fit_2, fit(features, params$shift))
+  )
+
+  tar_option_set(description = "report")
+  report_targets <- list(
+    tar_target(summary_all, combine2(fit_1, fit_2)),
+    tar_target(report_doc, render(summary_all, features))
+  )
+
+  tar_option_set(description = character(0))
+  c(config_targets, ingest_targets, model_targets, report_targets)
+})
+```
+
+The pipeline as it is, colored by stage. The rows follow the dependencies, so the stages are not kept together: `params`, a model target, sits among the first rows, away from the rest of the model stage:
+
+```{r}
+#| label: plain
+#| fig-alt: "The pipeline of eleven targets, one per row, colored by stage, with a legend of the stages ingest, model and report. The first rows are config, in gray, raw_a, raw_b and params, and the stages are mixed: the model target params is between ingest targets."
+tar_ggplot(node_color = "description")
+```
+
+## Boxes around the stages
+
+`cluster_by = "description"` draws a box around the labels of each stage and names the stage to its right:
+
+```{r}
+#| label: clustered
+#| fig-alt: "The same pipeline with a light gray rounded box around the labels of each stage: ingest around raw_a, raw_b, clean_a and clean_b; model around params, features, fit_1 and fit_2; and report around summary_all and report_doc. The name of each stage, in bold, is to the right of its box. config, which has no stage, is above the first box and has none."
+tar_ggplot(node_color = "description", cluster_by = "description")
+```
+
+Three things happened:
+
+- **The targets of a stage are in consecutive rows.** `params` moved down to the other model targets. The rows are still in dependency order, but the order is no longer exactly the one `networkx` gives, as it is without `cluster_by`.
+- **The box is behind the labels, and only the labels.** The lanes of the metro lines stay to the left of it. To make that possible, the labels of a box are lined up at its right-most label, with their dashed leader lines extended to the box.
+- **A target with no value has no box.** `config` has no description, so it is in no cluster.
+
+The same layout can be made from a `dag`, which is handy for looking at or changing the nodes first. `cluster_by` goes to `dag_layout()`, or to `ggplot_dag()` that calls it:
+
+```{r}
+#| label: dag
+d <- tar_dag()
+lay <- dag_layout(d, cluster_by = "description")
+lay$clusters[c("cluster", "node", "xmin", "xmax", "ymin", "ymax")]
+```
+
+`clusters` has one row per box, and `cluster_paths` has the rounded outline of each, as plain data. A layout that has been made can't be clustered afterwards, as its rows are already in place: `ggplot_dag(lay, cluster_by = )` is an error.
+
+## Colors
+
+`node_color` colors the nodes, as usual. A title can have the color of its stage too, with `cluster_title_font_color`, which takes a color or the name of a node column. For a column, each title has the color `node_color` gives that column's value, and with the same `palette`:
+
+```{r}
+#| label: title-color
+#| fig-alt: "The clustered pipeline again. The title of each stage now has the color of its nodes: ingest in red, model in olive and report in green."
+tar_ggplot(
+  node_color = "description",
+  cluster_by = "description",
+  style = style_metro(cluster_title_font_color = "description")
+)
+```
+
+A single color works too, `cluster_title_font_color = "grey30"`.
+
+## Styling the boxes
+
+The look of a box is set in `style_metro()`: `cluster_fill`, `cluster_stroke` (the border color), `cluster_stroke_width`, `cluster_linetype`, `cluster_alpha` (of the fill), `cluster_radius` of the corners and `cluster_padding` around the labels. The default is a light gray fill, no border and rounded corners. A fill of `NA` is no fill, and a radius of `0` makes the corners square.
+
+Pale yellow with a dashed border and rounder corners:
+
+```{r}
+#| label: look-dashed
+#| fig-alt: "The clustered pipeline with pale yellow boxes with a dashed orange border and rounder corners. The stage names are in bold black to the right."
+tar_ggplot(
+  node_color = "description",
+  cluster_by = "description",
+  style = style_metro(
+    cluster_fill = "#fff3cd",
+    cluster_stroke = "#e0a800",
+    cluster_stroke_width = 1.5,
+    cluster_linetype = "dashed",
+    cluster_radius = 10
+  )
+)
+```
+
+Only an outline, with italic gray titles:
+
+```{r}
+#| label: look-outline
+#| fig-alt: "The clustered pipeline with boxes that have no fill, only a dark gray rounded border, and the stage names in gray italics to the right."
+tar_ggplot(
+  node_color = "description",
+  cluster_by = "description",
+  style = style_metro(
+    cluster_fill = NA,
+    cluster_stroke = "grey40",
+    cluster_stroke_width = 1.5,
+    cluster_radius = 12,
+    cluster_title_font_face = "italic",
+    cluster_title_font_color = "grey30"
+  )
+)
+```
+
+A translucent fill, square corners, wider padding on the sides and a smaller title further from the box:
+
+```{r}
+#| label: look-square
+#| fig-alt: "The clustered pipeline with square boxes in a pale blue, a little wider than the labels, and the stage names, small and in bold, a longer way to the right."
+tar_ggplot(
+  node_color = "description",
+  cluster_by = "description",
+  style = style_metro(
+    cluster_fill = "steelblue",
+    cluster_alpha = 0.2,
+    cluster_radius = 0,
+    cluster_padding = c(10, 0),
+    cluster_title_gap = 14,
+    cluster_title_font_size = 13
+  )
+)
+```
+
+`cluster_padding` is the space around the labels: one number, or `c(horizontal, vertical)`. The vertical space is added to the height of the text, and a box is never taller than its rows, so the boxes of neighboring rows don't touch. For taller boxes, raise `scale`.
+
+## The titles
+
+A title is the stage's name to the right of its box, in the middle of it. `cluster_title = FALSE` leaves it out, and the plot is narrower:
+
+```{r}
+#| label: no-title
+#| fig-alt: "The clustered pipeline with the three boxes and no names next to them."
+tar_ggplot(
+  node_color = "description",
+  cluster_by = "description",
+  style = style_metro(cluster_title = FALSE)
+)
+```
+
+The other `cluster_title_*` arguments are the `label_font_*` ones for a title: `cluster_title_font_family`, `cluster_title_font_size`, `cluster_title_font_face` (`"plain"`, `"bold"`, `"italic"` or `"bold.italic"`) and `cluster_title_font_color`, and `cluster_title_gap` for the space between the box and its title. Unless set, a title has the font family, size and color of the labels, and is bold.
+
+## Grouping by anything
+
+`cluster_by` takes any node column, not only the stage. Here is a use of `status`: after a build, and a change to the pipeline, the targets that are up to date and those that are not are drawn in two boxes, and the targets that need to run again are easy to see:
+
+```{r}
+#| label: build
+tar_make(reporter = "silent")
+script <- readLines("_targets.R")
+writeLines(sub("set.seed(2)", "set.seed(3)", script, fixed = TRUE), "_targets.R")
+```
+
+```{r}
+#| label: by-status
+#| fig-alt: "The pipeline after the edit, in two boxes named by status. A smaller box, titled uptodate, holds config, raw_a, params and clean_a, in a dark color. A larger one, titled outdated, holds raw_b, clean_b, features, fit_1, fit_2, summary_all and report_doc, in a blue. A legend names the two statuses."
+tar_ggplot(
+  node_color = "status",
+  palette = targets_status_colors(),
+  cluster_by = "status",
+  style = style_metro(cluster_title_font_color = "status")
+)
+```
+
+Or by metadata of your own. A column can be added to the nodes of `tar_dag()`'s result, as for `dag_collapse()`. Here two people own some of the targets, and the rest have no owner and no box:
+
+```{r}
+#| label: own-column
+#| fig-alt: "The pipeline in two boxes, one titled ana around config, raw_a, params and clean_a, in red, and one titled ben around raw_b, clean_b, features and fit_1, in olive. fit_2, summary_all and report_doc, which have no owner, are in gray below, with no box."
+d <- tar_dag()
+owner <- c(
+  config = "ana", raw_a = "ana", clean_a = "ana", params = "ana",
+  raw_b = "ben", clean_b = "ben", features = "ben", fit_1 = "ben"
+)
+d$nodes$owner <- unname(owner[d$nodes$name]) # NA for the rest
+ggplot_dag(d, node_color = "owner", cluster_by = "owner")
+```
+
+(The names `row`, `col`, `x`, `y` and `color_index` can't be used for a column: the layout keeps them for its own.)
+
+It is not only for pipelines. A `dag` from any edge list, with a column in its `nodes` table, is clustered the same way, here in a different style:
+
+```{r}
+#| label: not-targets
+#| fig-alt: "A graph of seven nodes in three boxes, titled wet lab around fastq and qc, pipeline around trim, align and count, and analysis around variants and report. The boxes are light gray with a thin gray border and rounded corners, and the nodes are colored by team, with a legend."
+nodes <- data.frame(
+  name = c("fastq", "qc", "trim", "align", "count", "variants", "report"),
+  team = c("wet lab", "wet lab", "pipeline", "pipeline", "pipeline", "analysis", "analysis")
+)
+edges <- data.frame(
+  from = c("fastq", "fastq", "trim", "align", "align", "count", "qc"),
+  to = c("qc", "trim", "align", "count", "variants", "report", "report")
+)
+ggplot_dag(
+  as_dag(edges, nodes = nodes),
+  node_color = "team",
+  cluster_by = "team",
+  style = style_metro(cluster_fill = "grey95", cluster_stroke = "grey70", cluster_radius = 8)
+)
+```
+
+## When a group can't be together
+
+The targets of a group are drawn together whenever the graph allows it: when no group depends on another and is depended on by it. When two groups depend on each other, there is no order of the rows that keeps both whole. Here a stage A target depends on a stage B target, which depends on a stage A target:
+
+```{r}
+#| label: cycle
+tar_script(list(
+  tar_target(a1, 1, description = "A"),
+  tar_target(b1, a1, description = "B"),
+  tar_target(a2, b1, description = "A")
+))
+```
+
+`collapse_by` can't draw that, as the two stages would be a loop, and it stops with an error. `cluster_by` can: the targets stay as they are, and a stage that is split gets a box for each run of rows, with its name written once, next to the largest:
+
+```{r}
+#| label: split
+#| fig-alt: "Three targets in a column, joined by a line: a1 in a box titled A, b1 in a box titled B, and a2 in a second box for stage A, with no title."
+tar_ggplot(node_color = "description", cluster_by = "description")
+```
+
+## Things to know
+
+- **The default is no boxes.** With `cluster_by = NULL` nothing changes, not the rows nor the layout. With it, the row order is no longer `networkx`'s (see above), so a plot is not the same as the one from `dagviz` or `snakevision`.
+- **`NA` and an empty string are no value.** Such a target is in no cluster, and has no box. The values are the titles, and are used as text.
+- **Boxes are behind everything.** Nodes, lines and labels are drawn over them, and a box has no legend. `cluster_alpha` makes a box translucent, and `cluster_fill = NA` leaves it without a fill (a border only, with `cluster_stroke`).
+- **The plot grows to fit the boxes and titles.** The view box is widened for them, with `minimal_width` too.
+- **With `collapse_by`, cluster by a column that survives.** A collapsed node keeps another column's value only when all its members have the same, and has `NA` otherwise, and so no box. `tar_ggplot(collapse_by = "description", cluster_by = "type")` works when every target of a stage is of one type.
+- **`cluster_by` is an argument of `tar_ggplot()`, `ggplot_dag()` for a `dag`, and `dag_layout()`.** The look is in `style_metro()`: see `?style_metro` for all the `cluster_*` arguments.

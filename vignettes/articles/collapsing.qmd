@@ -249,3 +249,5 @@ try(tar_ggplot(collapse_by = "description"))
 ```
 
 Either of the two targets of stage A can be moved into a stage of its own, or into stage B, to break the loop. `tar_ggplot()` without `collapse_by` still draws the pipeline.
+
+To keep every target on the plot and still show the stages, see the [Clustering a pipeline](clustering.html) article: `cluster_by = "description"` draws a box around the targets of each stage instead of merging them.
