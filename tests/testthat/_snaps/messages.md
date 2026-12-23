@@ -564,3 +564,155 @@
       Error:
       ! dag_layout(): `dag$nodes` has column(s) named like the layout's own: row. These names are reserved (row, col, x, y, color_index); rename the column(s).
 
+# cluster_by messages
+
+    Code
+      dag_layout(d, cluster_by = "nope")
+    Condition
+      Error:
+      ! dag_layout(): `cluster_by` ('nope') is not a node column; the columns are name, label, stage, type, seconds.
+
+---
+
+    Code
+      dag_layout(d, cluster_by = c("stage", "type"))
+    Condition
+      Error:
+      ! dag_layout(): `cluster_by` must be NULL or a single node column name.
+
+---
+
+    Code
+      dag_layout(d, cluster_by = 1)
+    Condition
+      Error:
+      ! dag_layout(): `cluster_by` must be NULL or a single node column name.
+
+---
+
+    Code
+      ggplot_dag(lay, cluster_by = "stage")
+    Condition
+      Error:
+      ! ggplot_dag(): `cluster_by` needs a dag, not a dag_layout: pass it to dag_layout().
+
+# style_metro()'s cluster_* messages
+
+    Code
+      style_metro(cluster_fill = "notacolor")
+    Condition
+      Error:
+      ! `cluster_fill` must be a single color, or NA.
+
+---
+
+    Code
+      style_metro(cluster_radius = -1)
+    Condition
+      Error:
+      ! `cluster_radius` must be a single number, 0 or more.
+
+---
+
+    Code
+      style_metro(cluster_alpha = 2)
+    Condition
+      Error:
+      ! `cluster_alpha` must be a single number from 0 to 1.
+
+---
+
+    Code
+      style_metro(cluster_padding = c(1, 2, 3))
+    Condition
+      Error:
+      ! `cluster_padding` must be one number, or two (horizontal, vertical), 0 or more.
+
+---
+
+    Code
+      style_metro(cluster_title = NA)
+    Condition
+      Error:
+      ! `cluster_title` must be TRUE or FALSE.
+
+---
+
+    Code
+      style_metro(cluster_title_font_face = "heavy")
+    Condition
+      Error:
+      ! `cluster_title_font_face` must be one of "plain", "bold", "italic", "bold.italic".
+
+---
+
+    Code
+      style_metro(cluster_title_font_size = 0)
+    Condition
+      Error:
+      ! `cluster_title_font_size` must be NULL or a single positive number.
+
+---
+
+    Code
+      style_metro(cluster_title_gap = "a")
+    Condition
+      Error:
+      ! `cluster_title_gap` must be a single number, 0 or more.
+
+---
+
+    Code
+      style_metro(cluster_linetype = NA)
+    Condition
+      Error:
+      ! `cluster_linetype` must be a single linetype.
+
+---
+
+    Code
+      style_metro(cluster_title_font_family = 1)
+    Condition
+      Error:
+      ! `cluster_title_font_family` must be NULL or a single string.
+
+---
+
+    Code
+      style_metro(cluster_title_font_color = c("a", "b"))
+    Condition
+      Error:
+      ! `cluster_title_font_color` must be NULL or a single string.
+
+---
+
+    Code
+      style_metro(cluster_radius = Inf)
+    Condition
+      Error:
+      ! `cluster_radius` must be a single number, 0 or more.
+
+---
+
+    Code
+      style_metro(cluster_padding = c(5, Inf))
+    Condition
+      Error:
+      ! `cluster_padding` must be one number, or two (horizontal, vertical), 0 or more.
+
+---
+
+    Code
+      style_metro(cluster_title_font_size = Inf)
+    Condition
+      Error:
+      ! `cluster_title_font_size` must be NULL or a single positive number.
+
+# cluster_title_font_color messages
+
+    Code
+      ggplot_dag(d, cluster_by = "stage", style = bad)
+    Condition
+      Error:
+      ! `cluster_title_font_color` ('nocolor') is not a node column name or a valid color.
+

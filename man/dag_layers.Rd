@@ -24,7 +24,9 @@ the pkgdown site's Colors article for the full set of rules and
 examples. \code{palette} must supply at least one color per node (or per
 distinct value of a \code{node_color} column); colors are never recycled,
 and the default \code{\link[=metro_palette]{metro_palette()}} never repeats one. \code{palette = NULL}
-is the same as the default, \code{\link[=metro_palette]{metro_palette()}}.}
+is the same as the default, \code{\link[=metro_palette]{metro_palette()}}. \code{palette} also colors the
+titles of the clusters, when \code{cluster_title_font_color} of \code{\link[=style_metro]{style_metro()}}
+names a node column.}
 
 \item{node_shape}{The shape of a node: \code{NULL} (the default), a node
 column name, or a single shape name. A shape is \code{"circle"}, \code{"square"},
@@ -77,7 +79,10 @@ A list of ggplot2 layers.
 }
 \description{
 Returns a list of ggplot2 layers in draw order, ready to add to a
-\code{ggplot()} call (or combined with \code{\link[=dag_theme]{dag_theme()}} by \code{\link[=ggplot_dag]{ggplot_dag()}}).
+\code{ggplot()} call (or combined with \code{\link[=dag_theme]{dag_theme()}} by \code{\link[=ggplot_dag]{ggplot_dag()}}). When
+the layout has clusters (\code{cluster_by} of \code{\link[=dag_layout]{dag_layout()}}), their boxes are
+the first layer, under everything else, and their titles are drawn after
+the node labels.
 }
 \examples{
 dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")))

@@ -8,9 +8,19 @@
 #' @param nodes Character vector of node names, in insertion order.
 #' @param edges Data frame with `from` and `to` character columns, in
 #'   insertion order, with no duplicate edges.
+#' @param group `NULL` (the default), or a character vector with one value
+#'   per node, in the order of `nodes` (`NA` for a node in no group). Then
+#'   the sort keeps the nodes of a group together. If the groups can all be
+#'   in consecutive rows (the graph of the groups, a node in no group being a
+#'   group of its own, has no cycle), they are: the groups are ordered as the
+#'   nodes are, and a group's nodes in the default order. Otherwise it keeps
+#'   them together where it can: of the nodes ready to be placed it takes the
+#'   first one in the group of the node it just placed, and otherwise the
+#'   first one, as before. With no group values at all, or one group, that
+#'   is the same order as with `NULL`.
 #' @return `nodes`, permuted into row order for the metro layout.
 #' @keywords internal
-metro_order <- function(nodes, edges) {
+metro_order <- function(nodes, edges, group = NULL) {
   n <- length(nodes)
   indeg <- stats::setNames(integer(n), nodes)
   if (nrow(edges) > 0) {
@@ -18,6 +28,57 @@ metro_order <- function(nodes, edges) {
     indeg[names(counts)] <- as.integer(counts)
   }
   succ <- split(edges$to, factor(edges$from, levels = nodes))
+
+  if (!is.null(group)) {
+    # Every group can be in consecutive rows exactly when the graph of the
+    # groups (with a node in no group as a group of its own) has no cycle.
+    # Then order the groups as the nodes are ordered, and each group's nodes
+    # in the default order, so that all the groups are together.
+    key <- ifelse(is.na(group), paste0("n\r", nodes), paste0("g\r", group))
+    from <- key[match(edges$from, nodes)]
+    to <- key[match(edges$to, nodes)]
+    across <- from != to
+    pairs <- data.frame(
+      from = from[across],
+      to = to[across],
+      stringsAsFactors = FALSE
+    )
+    pairs <- pairs[!duplicated(pairs), ]
+    keys <- unique(key)
+    if (is.null(find_cycle(keys, pairs))) {
+      base <- metro_order(nodes, edges)
+      key_order <- metro_order(keys, pairs)
+      return(base[order(match(key[match(base, nodes)], key_order))])
+    }
+
+    # No: keep the groups together where it can. Of the nodes ready to be
+    # placed, take the first in the group of the node just placed, otherwise
+    # the first.
+    group <- stats::setNames(group, nodes)
+    ready <- nodes[indeg == 0L]
+    order <- character(0)
+    last <- NA_character_
+    while (length(ready) > 0L) {
+      pick <- 1L
+      if (!is.na(last)) {
+        same <- which(group[ready] == last)
+        if (length(same) > 0L) {
+          pick <- same[[1L]]
+        }
+      }
+      node <- ready[[pick]]
+      ready <- ready[-pick]
+      for (child in succ[[node]]) {
+        indeg[child] <- indeg[child] - 1L
+        if (indeg[child] == 0L) {
+          ready <- c(ready, child)
+        }
+      }
+      order <- c(order, node)
+      last <- group[[node]]
+    }
+    return(order)
+  }
 
   zero <- nodes[indeg == 0L]
   order <- character(0)
@@ -669,12 +730,51 @@ metro_geometry <- function(cells, columns, style) {
 #'   radius in them leave only `2 * scale - 2 * max` px for the line between
 #'   them (2 px by default), too little to see. A smaller maximum, or a larger
 #'   `scale`, leaves room.
+#' @param cluster_fill,cluster_stroke,cluster_stroke_width,cluster_linetype,cluster_alpha
+#'   The fill, border color, border width (pixels), border linetype and fill
+#'   transparency of the box [ggplot_dag()] draws around a cluster of nodes
+#'   (`cluster_by`). The defaults are a light grey fill and no border;
+#'   `NA` for `cluster_fill` is no fill.
+#' @param cluster_radius The radius of the box's rounded corners, in pixels
+#'   (kept within half the box's width and height). `0` is a square box.
+#' @param cluster_padding Space between a box and the labels in it, in
+#'   pixels: one number, or `c(horizontal, vertical)`. The vertical space is
+#'   added to the height of the text, but a box stays within its row, or the
+#'   boxes of neighboring rows (`2 * scale` apart) would touch: a box is at
+#'   most `scale - 2` px above and below its row. At the defaults
+#'   (`label_font_size` 16, `scale` 10) the text is already that tall, so the
+#'   vertical value changes nothing unless `label_font_size` is 12 or less.
+#' @param cluster_title `TRUE` (the default) writes the cluster's name to the
+#'   right of its box; `FALSE` leaves it out.
+#' @param cluster_title_font_family,cluster_title_font_size,cluster_title_font_face,cluster_title_font_color
+#'   The font family, size (in pixels), face (`"plain"`, `"bold"`, `"italic"`
+#'   or `"bold.italic"`) and color of a cluster's title. `NULL` (the default
+#'   for all but the face, which is `"bold"`) is that of the node labels. A
+#'   color can also be the name of a node column: each title then has the
+#'   color of that column's value at the first node of its box (the cluster's
+#'   largest run), assigned from `palette` over all the nodes independently of
+#'   `node_color`. With `cluster_by = "stage"` and
+#'   `cluster_title_font_color = "stage"` each title is colored like its
+#'   stage, and like the nodes when `node_color = "stage"` too. A node column
+#'   named like a color is taken as the column. The color is not checked when
+#'   `cluster_title` is `FALSE`.
+#' @param cluster_title_gap Space between a box and its title, in pixels.
 #' @return A `dag_style_metro` object.
 #' @export
 #' @examples
 #' style_metro()
 #' dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")))
 #' ggplot_dag(dag, style = style_metro(node_radius = 9, arc_radius = 12, scale = 12))
+#'
+#' # the boxes of cluster_by: their look, and their titles
+#' nodes <- data.frame(name = c("a", "b", "c"), group = c("one", "one", "two"))
+#' dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")), nodes = nodes)
+#' ggplot_dag(
+#'   dag,
+#'   cluster_by = "group",
+#'   style = style_metro(cluster_fill = "grey85", cluster_title_font_face = "italic")
+#' )
+#' ggplot_dag(dag, cluster_by = "group", style = style_metro(cluster_title = FALSE))
 style_metro <- function(
   scale = 10,
   node_radius = 6,
@@ -691,10 +791,38 @@ style_metro <- function(
   bridge_color = "white",
   minimal_width = NULL,
   node_size_range = NULL,
-  edge_width_range = NULL
+  edge_width_range = NULL,
+  cluster_fill = "grey92",
+  cluster_stroke = NA,
+  cluster_stroke_width = 1,
+  cluster_linetype = "solid",
+  cluster_alpha = 1,
+  cluster_radius = 4,
+  cluster_padding = c(5, 0),
+  cluster_title = TRUE,
+  cluster_title_font_family = NULL,
+  cluster_title_font_size = NULL,
+  cluster_title_font_face = "bold",
+  cluster_title_font_color = NULL,
+  cluster_title_gap = 8
 ) {
   check_size_range(node_size_range, scale, "node_size_range", "`scale`")
   check_size_range(edge_width_range, scale / 2, "edge_width_range", "`scale / 2`")
+  check_cluster_style(
+    cluster_fill = cluster_fill,
+    cluster_stroke = cluster_stroke,
+    cluster_stroke_width = cluster_stroke_width,
+    cluster_linetype = cluster_linetype,
+    cluster_alpha = cluster_alpha,
+    cluster_radius = cluster_radius,
+    cluster_padding = cluster_padding,
+    cluster_title = cluster_title,
+    cluster_title_font_family = cluster_title_font_family,
+    cluster_title_font_size = cluster_title_font_size,
+    cluster_title_font_face = cluster_title_font_face,
+    cluster_title_font_color = cluster_title_font_color,
+    cluster_title_gap = cluster_title_gap
+  )
   # Map dagviz's SVG-specific StyleConfig values to R equivalents; an
   # already-R-native value (e.g. a user passing "sans" directly) passes
   # through unchanged.
@@ -713,6 +841,16 @@ style_metro <- function(
   if (identical(label_arrow_dash_array, "2")) {
     label_arrow_dash_array <- "22"
   }
+  # the title is in the font of the labels unless told otherwise
+  if (is.null(cluster_title_font_family)) {
+    cluster_title_font_family <- label_font_family
+  }
+  if (is.null(cluster_title_font_size)) {
+    cluster_title_font_size <- label_font_size
+  }
+  if (is.null(cluster_title_font_color)) {
+    cluster_title_font_color <- label_font_color
+  }
 
   params <- list(
     scale = scale,
@@ -730,10 +868,27 @@ style_metro <- function(
     bridge_color = bridge_color,
     minimal_width = minimal_width,
     node_size_range = node_size_range,
-    edge_width_range = edge_width_range
+    edge_width_range = edge_width_range,
+    cluster_fill = cluster_fill,
+    cluster_stroke = cluster_stroke,
+    cluster_stroke_width = cluster_stroke_width,
+    cluster_linetype = cluster_linetype,
+    cluster_alpha = cluster_alpha,
+    cluster_radius = cluster_radius,
+    cluster_padding = cluster_padding,
+    cluster_title = cluster_title,
+    cluster_title_font_family = cluster_title_font_family,
+    cluster_title_font_size = cluster_title_font_size,
+    cluster_title_font_face = cluster_title_font_face,
+    cluster_title_font_color = cluster_title_font_color,
+    cluster_title_gap = cluster_title_gap
   )
   structure(params, class = "dag_style_metro")
 }
+
+# The measured width of a label is padded by 15% in case the plot's own "sans"
+# is wider than the one it was measured in: see dag_layout().
+label_width_pad <- 1.15
 
 #' Lay out a DAG for drawing
 #'
@@ -744,6 +899,15 @@ style_metro <- function(
 #'
 #' @param dag A `dag`, as returned by [as_dag()] or [tar_dag()].
 #' @param style A [style_metro()] object.
+#' @param cluster_by `NULL` (the default), or the name of a node column. The
+#'   nodes that share a value of it are placed together, in consecutive rows
+#'   where the graph allows it, and get a box around their labels (see the
+#'   `cluster_*` fields of [style_metro()]). A node with no value (`NA` or
+#'   an empty string) is in no cluster. The labels of a cluster's nodes are
+#'   lined up at its right-most one, with their leader lines extended to
+#'   match. Unlike `collapse_by` of [tar_ggplot()] it keeps every node. The
+#'   order of the rows no longer follows `networkx`, as it does by default,
+#'   unless no node has a value or all share one.
 #' @return A `dag_layout`: a classed list of
 #'   * `nodes`: one row per node, in row order - `name`, `label`, `row`,
 #'     `col`, `x`, `y`, `color_index`, plus the `dag`'s extra node columns.
@@ -755,6 +919,17 @@ style_metro <- function(
 #'   * `arcs`: one point path per arc (`id`), with `x`, `y`, `from`, `to`
 #'     and `order`.
 #'   * `labels`: `name`, `label`, `x`, `y`.
+#'   * `clusters`: one row per box (no rows without `cluster_by`, or when no
+#'     node has a value). A
+#'     cluster whose nodes did not end up in consecutive rows has one box
+#'     for each run of them. `id` (of the box), `cluster` (the value), `run`
+#'     (1, 2, ... within the cluster), `node` (the box's first node),
+#'     `xmin`, `xmax`, `ymin`, `ymax`, `title` (`TRUE` for the box that carries
+#'     the cluster's title, its largest) and `title_x`, `title_y` (`NA` when
+#'     `title` is `FALSE`, and in every row when `cluster_title` is `FALSE`).
+#'   * `cluster_paths`: the outline of each box, rounded at the corners
+#'     (`cluster_radius` of [style_metro()]), as a polygon - `id`, `x`, `y`
+#'     and `order`.
 #'   * `edge_paths`: one full point path per graph edge - `from`, `to`,
 #'     `piece` (`"vline"`, `"arc"` or `"hline"`), `x`, `y`, and `order`
 #'     (point order along the path) - used for `edge_color` other than
@@ -773,7 +948,14 @@ style_metro <- function(
 #' lay <- dag_layout(dag, style_metro())
 #' print(lay)
 #' lay$nodes
-dag_layout <- function(dag, style = style_metro()) {
+#'
+#' # boxes around the labels of the nodes that share a value of a column
+#' nodes <- data.frame(name = c("a", "b", "c"), group = c("one", "two", "one"))
+#' dag <- as_dag(data.frame(from = c("a", "a"), to = c("b", "c")), nodes = nodes)
+#' lay <- dag_layout(dag, cluster_by = "group")
+#' lay$nodes$name # c moves up next to a
+#' lay$clusters
+dag_layout <- function(dag, style = style_metro(), cluster_by = NULL) {
   if (!inherits(dag, "dag")) {
     stop(
       "dag_layout(): `dag` must be a dag, from as_dag() or tar_dag().",
@@ -782,7 +964,8 @@ dag_layout <- function(dag, style = style_metro()) {
   }
   # a dag edited after as_dag(), or built by hand, never met that check
   check_node_columns(names(dag$nodes), "dag_layout()", "`dag$nodes`")
-  order <- metro_order(dag$nodes$name, dag$edges)
+  cluster_value <- cluster_values(dag, cluster_by)
+  order <- metro_order(dag$nodes$name, dag$edges, group = cluster_value)
   lanes <- metro_lanes(dag$nodes$name, dag$edges, order)
   geom <- metro_geometry(lanes$cells, lanes$columns, style)
 
@@ -798,13 +981,31 @@ dag_layout <- function(dag, style = style_metro()) {
     )]
   }
 
+  # Boxes around the labels of the clusters, once the labels are known: this
+  # lines a cluster's labels up, and the boxes and their titles need room.
+  clusters <- empty_clusters()
+  cluster_right <- -Inf
+  if (!is.null(cluster_value)) {
+    made <- metro_clusters(
+      geom$nodes,
+      geom$labels,
+      geom$segments,
+      cluster_value[match(geom$nodes$name, dag$nodes$name)],
+      style
+    )
+    geom$labels <- made$labels
+    geom$segments <- made$segments
+    clusters <- made$clusters
+    cluster_right <- made$right
+  }
+
   if (is.null(style$minimal_width) && nrow(geom$labels) > 0L) {
     # Widen the view box to the end of the longest label. The text is
     # measured on a pdf device (Helvetica metrics), so pad it by 15% in case
     # the plot's own "sans" is wider (e.g. DejaVu Sans): a clipped label is
     # worse than a little extra white space.
     label_end <- geom$labels$x +
-      1.15 *
+      label_width_pad *
         label_width_px(
           geom$labels$label,
           style$label_font_family,
@@ -813,10 +1014,15 @@ dag_layout <- function(dag, style = style_metro()) {
     # Round the width up to whole pixels, so a saved image is exactly as wide
     # as the view box (ggsave_dag() truncates a fractional pixel).
     width <- ceiling(
-      max(geom$viewbox$right, max(label_end) + style$scale) - geom$viewbox$left
+      max(geom$viewbox$right, max(label_end, cluster_right) + style$scale) -
+        geom$viewbox$left
     )
     geom$viewbox$right <- geom$viewbox$left + width
     geom$viewbox$width <- width
+  } else if (cluster_right > -Inf) {
+    # dagviz's rule has no say about boxes and titles: leave room for them
+    geom$viewbox$right <- max(geom$viewbox$right, cluster_right + style$scale)
+    geom$viewbox$width <- geom$viewbox$right - geom$viewbox$left
   }
 
   structure(
@@ -825,6 +1031,8 @@ dag_layout <- function(dag, style = style_metro()) {
       segments = geom$segments,
       arcs = geom$arcs,
       labels = geom$labels,
+      clusters = clusters$clusters,
+      cluster_paths = clusters$paths,
       edge_paths = geom$edge_paths,
       edges = dag$edges,
       viewbox = geom$viewbox,
@@ -845,16 +1053,21 @@ dag_layout <- function(dag, style = style_metro()) {
 #' @param labels A character vector.
 #' @param family,size The label font family and size in pixels
 #'   (`label_font_family`, `label_font_size` in [style_metro()]).
+#' @param face The font face, as for `cluster_title_font_face`.
 #' @return A numeric vector, one width per label.
 #' @keywords internal
-label_width_px <- function(labels, family, size) {
+label_width_px <- function(labels, family, size, face = "plain") {
   tryCatch(
     suppressWarnings({
       if (grDevices::dev.cur() == 1) {
         grDevices::pdf(NULL)
         on.exit(grDevices::dev.off(), add = TRUE)
       }
-      gp <- grid::gpar(fontfamily = family, fontsize = size * 0.75)
+      gp <- grid::gpar(
+        fontfamily = family,
+        fontsize = size * 0.75,
+        fontface = face
+      )
       vapply(
         labels,
         function(label) {
@@ -978,7 +1191,10 @@ metro_bridge_widths <- function(bridge, edge_paths, widths, style) {
 #' Draw a DAG layout as ggplot2 layers
 #'
 #' Returns a list of ggplot2 layers in draw order, ready to add to a
-#' `ggplot()` call (or combined with [dag_theme()] by [ggplot_dag()]).
+#' `ggplot()` call (or combined with [dag_theme()] by [ggplot_dag()]). When
+#' the layout has clusters (`cluster_by` of [dag_layout()]), their boxes are
+#' the first layer, under everything else, and their titles are drawn after
+#' the node labels.
 #'
 #' @param layout A `dag_layout`, as returned by [dag_layout()].
 #' @param node_color,palette,edge_color Color resolution arguments: see
@@ -986,7 +1202,9 @@ metro_bridge_widths <- function(bridge, edge_paths, widths, style) {
 #'   examples. `palette` must supply at least one color per node (or per
 #'   distinct value of a `node_color` column); colors are never recycled,
 #'   and the default [metro_palette()] never repeats one. `palette = NULL`
-#'   is the same as the default, [metro_palette()].
+#'   is the same as the default, [metro_palette()]. `palette` also colors the
+#'   titles of the clusters, when `cluster_title_font_color` of [style_metro()]
+#'   names a node column.
 #' @param node_shape The shape of a node: `NULL` (the default), a node
 #'   column name, or a single shape name. A shape is `"circle"`, `"square"`,
 #'   `"diamond"`, `"triangle"` or `"triangle_down"`. `NULL` follows the
@@ -1084,6 +1302,24 @@ dag_layers <- function(
 
   layers <- list()
   seg <- layout$segments
+
+  # Boxes of the clusters go first, under everything else. Their aesthetics
+  # are constants, so they add no legend.
+  clusters <- layout$clusters
+  has_clusters <- !is.null(clusters) && nrow(clusters) > 0L
+  if (has_clusters) {
+    layers[[length(layers) + 1]] <- ggplot2::geom_polygon(
+      data = layout$cluster_paths[
+        order(layout$cluster_paths$id, layout$cluster_paths$order),
+      ],
+      ggplot2::aes(x = .data$x, y = .data$y, group = .data$id),
+      fill = style$cluster_fill,
+      colour = style$cluster_stroke,
+      linewidth = px(style$cluster_stroke_width),
+      linetype = style$cluster_linetype,
+      alpha = style$cluster_alpha
+    )
+  }
 
   leader <- seg[seg$layer == "leader", ]
   layers[[length(layers) + 1]] <- ggplot2::geom_segment(
@@ -1364,6 +1600,30 @@ dag_layers <- function(
     color = style$label_font_color,
     size = px(font_pt)
   )
+
+  if (has_clusters && isTRUE(style$cluster_title)) {
+    titles <- clusters[clusters$title, ]
+    titles$color_ <- resolve_cluster_title_color(
+      titles,
+      layout$nodes,
+      style$cluster_title_font_color,
+      palette
+    )
+    layers[[length(layers) + 1]] <- ggplot2::geom_text(
+      data = titles,
+      ggplot2::aes(
+        x = .data$title_x,
+        y = .data$title_y,
+        label = .data$cluster,
+        color = I(.data$color_)
+      ),
+      hjust = 0,
+      vjust = 0.5,
+      family = style$cluster_title_font_family,
+      fontface = style$cluster_title_font_face,
+      size = px(style$cluster_title_font_size * 0.75)
+    )
+  }
 
   # coord_fixed() lives here (not dag_theme(), which has no layout) so
   # that manual assembly - ggplot() + dag_layers(lay) + dag_theme() -

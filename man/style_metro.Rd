@@ -20,7 +20,20 @@ style_metro(
   bridge_color = "white",
   minimal_width = NULL,
   node_size_range = NULL,
-  edge_width_range = NULL
+  edge_width_range = NULL,
+  cluster_fill = "grey92",
+  cluster_stroke = NA,
+  cluster_stroke_width = 1,
+  cluster_linetype = "solid",
+  cluster_alpha = 1,
+  cluster_radius = 4,
+  cluster_padding = c(5, 0),
+  cluster_title = TRUE,
+  cluster_title_font_family = NULL,
+  cluster_title_font_size = NULL,
+  cluster_title_font_face = "bold",
+  cluster_title_font_color = NULL,
+  cluster_title_gap = 8
 )
 }
 \arguments{
@@ -83,6 +96,39 @@ Neighboring rows are \code{2 * scale} apart, so two nodes of the largest
 radius in them leave only \code{2 * scale - 2 * max} px for the line between
 them (2 px by default), too little to see. A smaller maximum, or a larger
 \code{scale}, leaves room.}
+
+\item{cluster_fill, cluster_stroke, cluster_stroke_width, cluster_linetype, cluster_alpha}{The fill, border color, border width (pixels), border linetype and fill
+transparency of the box \code{\link[=ggplot_dag]{ggplot_dag()}} draws around a cluster of nodes
+(\code{cluster_by}). The defaults are a light grey fill and no border;
+\code{NA} for \code{cluster_fill} is no fill.}
+
+\item{cluster_radius}{The radius of the box's rounded corners, in pixels
+(kept within half the box's width and height). \code{0} is a square box.}
+
+\item{cluster_padding}{Space between a box and the labels in it, in
+pixels: one number, or \code{c(horizontal, vertical)}. The vertical space is
+added to the height of the text, but a box stays within its row, or the
+boxes of neighboring rows (\code{2 * scale} apart) would touch: a box is at
+most \code{scale - 2} px above and below its row. At the defaults
+(\code{label_font_size} 16, \code{scale} 10) the text is already that tall, so the
+vertical value changes nothing unless \code{label_font_size} is 12 or less.}
+
+\item{cluster_title}{\code{TRUE} (the default) writes the cluster's name to the
+right of its box; \code{FALSE} leaves it out.}
+
+\item{cluster_title_font_family, cluster_title_font_size, cluster_title_font_face, cluster_title_font_color}{The font family, size (in pixels), face (\code{"plain"}, \code{"bold"}, \code{"italic"}
+or \code{"bold.italic"}) and color of a cluster's title. \code{NULL} (the default
+for all but the face, which is \code{"bold"}) is that of the node labels. A
+color can also be the name of a node column: each title then has the
+color of that column's value at the first node of its box (the cluster's
+largest run), assigned from \code{palette} over all the nodes independently of
+\code{node_color}. With \code{cluster_by = "stage"} and
+\code{cluster_title_font_color = "stage"} each title is colored like its
+stage, and like the nodes when \code{node_color = "stage"} too. A node column
+named like a color is taken as the column. The color is not checked when
+\code{cluster_title} is \code{FALSE}.}
+
+\item{cluster_title_gap}{Space between a box and its title, in pixels.}
 }
 \value{
 A \code{dag_style_metro} object.
@@ -97,4 +143,14 @@ the right.
 style_metro()
 dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")))
 ggplot_dag(dag, style = style_metro(node_radius = 9, arc_radius = 12, scale = 12))
+
+# the boxes of cluster_by: their look, and their titles
+nodes <- data.frame(name = c("a", "b", "c"), group = c("one", "one", "two"))
+dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")), nodes = nodes)
+ggplot_dag(
+  dag,
+  cluster_by = "group",
+  style = style_metro(cluster_fill = "grey85", cluster_title_font_face = "italic")
+)
+ggplot_dag(dag, cluster_by = "group", style = style_metro(cluster_title = FALSE))
 }

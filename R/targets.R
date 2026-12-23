@@ -128,7 +128,8 @@ tar_dag <- function(targets_only = TRUE, envir = parent.frame(), ...) {
 #' Plot the current **targets** pipeline
 #'
 #' The headline one-call function: [tar_dag()], then [dag_collapse()] if you
-#' give a `collapse_by`, then [dag_layout()] and [ggplot_dag()]. Mirrors
+#' give a `collapse_by`, then [dag_layout()] (with the boxes of `cluster_by`,
+#' if you give one) and [ggplot_dag()]. Mirrors
 #' `targets::tar_visnetwork()`'s filtering arguments.
 #'
 #' To plot a pipeline in another folder: `script` and `store` locate the
@@ -195,6 +196,30 @@ tar_dag <- function(targets_only = TRUE, envir = parent.frame(), ...) {
 #'   (its names can't be `row`, `col`, `x`, `y` or `color_index`), then call
 #'   [dag_collapse()] and [ggplot_dag()] yourself.
 #'
+#' @section Clustering a pipeline by stage:
+#' `cluster_by` is for a pipeline that is still best read target by target, but
+#' that has groups. Every target stays on the plot, and the targets that share a
+#' value of the column are placed in consecutive rows, with a rounded box behind
+#' their labels and the value written to the right of it:
+#'
+#' ```r
+#' tar_ggplot(cluster_by = "description")
+#' ```
+#'
+#' It takes any column of [tar_dag()]'s result, such as `description` (the stage,
+#' as above), `status` or `type`, or one of your own. The boxes, and the titles
+#' to their right, are styled with the `cluster_*` arguments of [style_metro()]:
+#' a fill, border, corner radius and padding, and the title's font and color,
+#' which can be taken from a column (`cluster_title_font_color = "description"`)
+#' or turned off (`cluster_title = FALSE`). Targets with no value, such as those
+#' with no description, are in no box. If the dependencies don't allow a group to
+#' be in consecutive rows, it gets one box for each run of rows, and the title
+#' goes with the largest. `cluster_by` and `collapse_by` can be combined: the
+#' column is then one the collapsed graph has, and a column whose values differ
+#' within a stage is `NA` there, so such a stage is in no box.
+#' `collapse_by = "description"` with `cluster_by = "description"` boxes every
+#' stage on its own, titled with its name.
+#'
 #' @param style,node_color,edge_color,palette,node_shape,shapes,node_size,edge_width
 #'   Passed to [dag_layout()]/[ggplot_dag()]. With `collapse_by`, the `n` of
 #'   the collapsed graph's nodes and edges (the number of targets and of
@@ -206,6 +231,11 @@ tar_dag <- function(targets_only = TRUE, envir = parent.frame(), ...) {
 #'   `type`, `status`, `description`, `seconds`, `bytes` and `branches`, and
 #'   `description` is the one to put a stage name in: see "Collapsing a
 #'   pipeline by stage" above.
+#' @param cluster_by `NULL` (the default), or the name of a node column
+#'   (after `collapse_by`, if any): the targets that share a value are placed
+#'   together and get a box around their labels, titled with the value. All
+#'   the targets stay on the plot, unlike with `collapse_by`. See
+#'   [dag_layout()] and the `cluster_*` fields of [style_metro()].
 #' @param fixed_size,zoom Passed to [ggplot_dag()]: by default, the plot
 #'   has a fixed size so nodes, lines and text look the same in every
 #'   pipeline.
@@ -240,6 +270,17 @@ tar_dag <- function(targets_only = TRUE, envir = parent.frame(), ...) {
 #'   ))
 #'   tar_ggplot(collapse_by = "description", node_size = "n", edge_width = "n")
 #' })
+#'
+#' # the same stages kept as boxes around their targets, titled with the stage
+#' targets::tar_dir({
+#'   targets::tar_script(list(
+#'     targets::tar_target(raw, 1, description = "ingest"),
+#'     targets::tar_target(clean, raw + 1, description = "ingest"),
+#'     targets::tar_target(fit, clean * 2, description = "model"),
+#'     targets::tar_target(out, fit, description = "report")
+#'   ))
+#'   tar_ggplot(cluster_by = "description")
+#' })
 tar_ggplot <- function(
   style = style_metro(),
   node_color = NULL,
@@ -250,6 +291,7 @@ tar_ggplot <- function(
   node_size = NULL,
   edge_width = NULL,
   collapse_by = NULL,
+  cluster_by = NULL,
   fixed_size = TRUE,
   zoom = 1,
   targets_only = TRUE,
@@ -260,7 +302,7 @@ tar_ggplot <- function(
   if (!is.null(collapse_by)) {
     dag <- dag_collapse(dag, collapse_by)
   }
-  layout <- dag_layout(dag, style = style)
+  layout <- dag_layout(dag, style = style, cluster_by = cluster_by)
   ggplot_dag(
     layout,
     node_color = node_color,

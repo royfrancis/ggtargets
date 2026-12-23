@@ -257,3 +257,40 @@ test_that("reserved node column messages", {
   d$nodes$row <- 1:2
   expect_snapshot(error = TRUE, dag_layout(d))
 })
+
+test_that("cluster_by messages", {
+  d <- stage_dag()
+  lay <- dag_layout(d)
+  expect_snapshot(error = TRUE, dag_layout(d, cluster_by = "nope"))
+  expect_snapshot(error = TRUE, dag_layout(d, cluster_by = c("stage", "type")))
+  expect_snapshot(error = TRUE, dag_layout(d, cluster_by = 1))
+  # a layout is already ordered: the column has to be given to dag_layout()
+  expect_snapshot(error = TRUE, ggplot_dag(lay, cluster_by = "stage"))
+})
+
+test_that("style_metro()'s cluster_* messages", {
+  expect_snapshot(error = TRUE, style_metro(cluster_fill = "notacolor"))
+  expect_snapshot(error = TRUE, style_metro(cluster_radius = -1))
+  expect_snapshot(error = TRUE, style_metro(cluster_alpha = 2))
+  expect_snapshot(error = TRUE, style_metro(cluster_padding = c(1, 2, 3)))
+  expect_snapshot(error = TRUE, style_metro(cluster_title = NA))
+  expect_snapshot(error = TRUE, style_metro(cluster_title_font_face = "heavy"))
+  expect_snapshot(error = TRUE, style_metro(cluster_title_font_size = 0))
+  expect_snapshot(error = TRUE, style_metro(cluster_title_gap = "a"))
+  expect_snapshot(error = TRUE, style_metro(cluster_linetype = NA))
+  expect_snapshot(error = TRUE, style_metro(cluster_title_font_family = 1))
+  expect_snapshot(
+    error = TRUE,
+    style_metro(cluster_title_font_color = c("a", "b"))
+  )
+  # not finite: these would give a plot of no size
+  expect_snapshot(error = TRUE, style_metro(cluster_radius = Inf))
+  expect_snapshot(error = TRUE, style_metro(cluster_padding = c(5, Inf)))
+  expect_snapshot(error = TRUE, style_metro(cluster_title_font_size = Inf))
+})
+
+test_that("cluster_title_font_color messages", {
+  d <- stage_dag()
+  bad <- style_metro(cluster_title_font_color = "nocolor")
+  expect_snapshot(error = TRUE, ggplot_dag(d, cluster_by = "stage", style = bad))
+})

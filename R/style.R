@@ -28,6 +28,10 @@
 #'   Passed to [dag_layers()].
 #' @param style A [style_metro()] object, used to lay out `x` when it is a
 #'   `dag` (ignored for a `dag_layout`, which carries its own).
+#' @param cluster_by `NULL` (the default), or the name of a node column to
+#'   draw boxes around the labels of the nodes that share a value of: see
+#'   [dag_layout()]. Only for a `dag`: for a `dag_layout`, give it to
+#'   [dag_layout()].
 #' @param fixed_size If `TRUE` (the default), fix the panel's absolute
 #'   size so element sizes are constant across graphs; if `FALSE`, stretch
 #'   it to the device.
@@ -63,6 +67,21 @@
 #' )
 #' small <- dag_collapse(as_dag(edges, nodes = nodes), "stage")
 #' ggplot_dag(small, node_color = "stage", node_size = "n", edge_width = "n")
+#'
+#' # the same nodes kept, with a box around the labels of each stage
+#' dag <- as_dag(edges, nodes = nodes)
+#' ggplot_dag(dag, cluster_by = "stage")
+#' ggplot_dag(
+#'   dag,
+#'   cluster_by = "stage",
+#'   style = style_metro(
+#'     cluster_fill = "lightyellow",
+#'     cluster_stroke = "orange",
+#'     cluster_radius = 8,
+#'     cluster_title_font_color = "stage"
+#'   ),
+#'   node_color = "stage"
+#' )
 ggplot_dag <- function(
   x,
   node_color = NULL,
@@ -73,6 +92,7 @@ ggplot_dag <- function(
   node_size = NULL,
   edge_width = NULL,
   style = style_metro(),
+  cluster_by = NULL,
   fixed_size = TRUE,
   zoom = 1
 ) {
@@ -81,7 +101,17 @@ ggplot_dag <- function(
     warning("`zoom` is ignored when `fixed_size = FALSE`.", call. = FALSE)
     zoom <- 1
   }
-  layout <- if (inherits(x, "dag_layout")) x else dag_layout(x, style = style)
+  layout <- if (inherits(x, "dag_layout")) {
+    if (!is.null(cluster_by)) {
+      stop(
+        "ggplot_dag(): `cluster_by` needs a dag, not a dag_layout: pass it to dag_layout().",
+        call. = FALSE
+      )
+    }
+    x
+  } else {
+    dag_layout(x, style = style, cluster_by = cluster_by)
+  }
   p <- ggplot2::ggplot() +
     dag_layers(
       layout,

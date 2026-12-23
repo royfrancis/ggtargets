@@ -4,13 +4,15 @@
 \alias{label_width_px}
 \title{Width of each label's text, in pixels}
 \usage{
-label_width_px(labels, family, size)
+label_width_px(labels, family, size, face = "plain")
 }
 \arguments{
 \item{labels}{A character vector.}
 
 \item{family, size}{The label font family and size in pixels
 (\code{label_font_family}, \code{label_font_size} in \code{\link[=style_metro]{style_metro()}}).}
+
+\item{face}{The font face, as for \code{cluster_title_font_face}.}
 }
 \value{
 A numeric vector, one width per label.

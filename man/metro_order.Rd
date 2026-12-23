@@ -4,13 +4,24 @@
 \alias{metro_order}
 \title{Node order for the metro layout}
 \usage{
-metro_order(nodes, edges)
+metro_order(nodes, edges, group = NULL)
 }
 \arguments{
 \item{nodes}{Character vector of node names, in insertion order.}
 
 \item{edges}{Data frame with \code{from} and \code{to} character columns, in
 insertion order, with no duplicate edges.}
+
+\item{group}{\code{NULL} (the default), or a character vector with one value
+per node, in the order of \code{nodes} (\code{NA} for a node in no group). Then
+the sort keeps the nodes of a group together. If the groups can all be
+in consecutive rows (the graph of the groups, a node in no group being a
+group of its own, has no cycle), they are: the groups are ordered as the
+nodes are, and a group's nodes in the default order. Otherwise it keeps
+them together where it can: of the nodes ready to be placed it takes the
+first one in the group of the node it just placed, and otherwise the
+first one, as before. With no group values at all, or one group, that
+is the same order as with \code{NULL}.}
 }
 \value{
 \code{nodes}, permuted into row order for the metro layout.

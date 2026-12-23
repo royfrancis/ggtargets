@@ -14,6 +14,7 @@ ggplot_dag(
   node_size = NULL,
   edge_width = NULL,
   style = style_metro(),
+  cluster_by = NULL,
   fixed_size = TRUE,
   zoom = 1
 )
@@ -26,6 +27,11 @@ ggplot_dag(
 
 \item{style}{A \code{\link[=style_metro]{style_metro()}} object, used to lay out \code{x} when it is a
 \code{dag} (ignored for a \code{dag_layout}, which carries its own).}
+
+\item{cluster_by}{\code{NULL} (the default), or the name of a node column to
+draw boxes around the labels of the nodes that share a value of: see
+\code{\link[=dag_layout]{dag_layout()}}. Only for a \code{dag}: for a \code{dag_layout}, give it to
+\code{\link[=dag_layout]{dag_layout()}}.}
 
 \item{fixed_size}{If \code{TRUE} (the default), fix the panel's absolute
 size so element sizes are constant across graphs; if \code{FALSE}, stretch
@@ -88,4 +94,19 @@ edges <- data.frame(
 )
 small <- dag_collapse(as_dag(edges, nodes = nodes), "stage")
 ggplot_dag(small, node_color = "stage", node_size = "n", edge_width = "n")
+
+# the same nodes kept, with a box around the labels of each stage
+dag <- as_dag(edges, nodes = nodes)
+ggplot_dag(dag, cluster_by = "stage")
+ggplot_dag(
+  dag,
+  cluster_by = "stage",
+  style = style_metro(
+    cluster_fill = "lightyellow",
+    cluster_stroke = "orange",
+    cluster_radius = 8,
+    cluster_title_font_color = "stage"
+  ),
+  node_color = "stage"
+)
 }

@@ -6,7 +6,7 @@
 \alias{ggtargets-package}
 \title{ggtargets: Metro-Style Diagrams of 'targets' Pipeline Dependency Graphs}
 \description{
-Creates metro-style diagrams of the dependency graphs of 'targets' pipelines, and of other directed acyclic graphs, using 'ggplot2'.
+Create metro-style diagrams of the dependency graphs of 'targets' pipelines, and of other directed acyclic graphs, using 'ggplot2'.
 }
 \seealso{
 Useful links:

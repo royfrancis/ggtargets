@@ -528,6 +528,26 @@ test_that("tar_ggplot(collapse_by = \"description\") collapses a real pipeline",
   })
 })
 
+test_that("tar_ggplot(cluster_by = \"description\") boxes the stages of a real pipeline", {
+  skip_if_not_installed("targets")
+  skip_on_cran()
+  targets::tar_dir({
+    targets::tar_script(list(
+      targets::tar_target(x, 1, description = "input"),
+      targets::tar_target(y, x + 1, description = "input"),
+      targets::tar_target(z, y * 2, description = "output"),
+      targets::tar_target(w, z)
+    ))
+    lay <- dag_layout(tar_dag(), cluster_by = "description")
+    # `w` has no description (NA), so it is in no box; every target stays
+    expect_setequal(lay$clusters$cluster, c("input", "output"))
+    expect_setequal(lay$nodes$name, c("x", "y", "z", "w"))
+    p <- tar_ggplot(cluster_by = "description")
+    expect_true("GeomPolygon" %in% vapply(p$layers, function(l) class(l$geom)[1], ""))
+    expect_silent(ggplot2::ggplot_build(p))
+  })
+})
+
 test_that("tar_ggplot() sends node_size and edge_width on to the plot", {
   testthat::local_mocked_bindings(tar_dag = function(...) stage_dag())
   p <- tar_ggplot(collapse_by = "stage", node_size = "n", edge_width = "n")

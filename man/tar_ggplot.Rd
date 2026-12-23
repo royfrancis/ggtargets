@@ -14,6 +14,7 @@ tar_ggplot(
   node_size = NULL,
   edge_width = NULL,
   collapse_by = NULL,
+  cluster_by = NULL,
   fixed_size = TRUE,
   zoom = 1,
   targets_only = TRUE,
@@ -34,6 +35,12 @@ into one node (see \code{\link[=dag_collapse]{dag_collapse()}}). \code{\link[=ta
 \code{description} is the one to put a stage name in: see "Collapsing a
 pipeline by stage" above.}
 
+\item{cluster_by}{\code{NULL} (the default), or the name of a node column
+(after \code{collapse_by}, if any): the targets that share a value are placed
+together and get a box around their labels, titled with the value. All
+the targets stay on the plot, unlike with \code{collapse_by}. See
+\code{\link[=dag_layout]{dag_layout()}} and the \verb{cluster_*} fields of \code{\link[=style_metro]{style_metro()}}.}
+
 \item{fixed_size, zoom}{Passed to \code{\link[=ggplot_dag]{ggplot_dag()}}: by default, the plot
 has a fixed size so nodes, lines and text look the same in every
 pipeline.}
@@ -45,7 +52,8 @@ A \code{ggplot} object.
 }
 \description{
 The headline one-call function: \code{\link[=tar_dag]{tar_dag()}}, then \code{\link[=dag_collapse]{dag_collapse()}} if you
-give a \code{collapse_by}, then \code{\link[=dag_layout]{dag_layout()}} and \code{\link[=ggplot_dag]{ggplot_dag()}}. Mirrors
+give a \code{collapse_by}, then \code{\link[=dag_layout]{dag_layout()}} (with the boxes of \code{cluster_by},
+if you give one) and \code{\link[=ggplot_dag]{ggplot_dag()}}. Mirrors
 \code{targets::tar_visnetwork()}'s filtering arguments.
 }
 \details{
@@ -113,6 +121,31 @@ with no legend entry, as is any node with a missing value in the
 }
 }
 
+\section{Clustering a pipeline by stage}{
+
+\code{cluster_by} is for a pipeline that is still best read target by target, but
+that has groups. Every target stays on the plot, and the targets that share a
+value of the column are placed in consecutive rows, with a rounded box behind
+their labels and the value written to the right of it:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{tar_ggplot(cluster_by = "description")
+}\if{html}{\out{</div>}}
+
+It takes any column of \code{\link[=tar_dag]{tar_dag()}}'s result, such as \code{description} (the stage,
+as above), \code{status} or \code{type}, or one of your own. The boxes, and the titles
+to their right, are styled with the \verb{cluster_*} arguments of \code{\link[=style_metro]{style_metro()}}:
+a fill, border, corner radius and padding, and the title's font and color,
+which can be taken from a column (\code{cluster_title_font_color = "description"})
+or turned off (\code{cluster_title = FALSE}). Targets with no value, such as those
+with no description, are in no box. If the dependencies don't allow a group to
+be in consecutive rows, it gets one box for each run of rows, and the title
+goes with the largest. \code{cluster_by} and \code{collapse_by} can be combined: the
+column is then one the collapsed graph has, and a column whose values differ
+within a stage is \code{NA} there, so such a stage is in no box.
+\code{collapse_by = "description"} with \code{cluster_by = "description"} boxes every
+stage on its own, titled with its name.
+}
+
 \examples{
 \dontshow{if (requireNamespace("targets", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # each call is its own tar_dir(), so each plot actually prints - inside
@@ -141,6 +174,17 @@ targets::tar_dir({
     targets::tar_target(out, fit, description = "report")
   ))
   tar_ggplot(collapse_by = "description", node_size = "n", edge_width = "n")
+})
+
+# the same stages kept as boxes around their targets, titled with the stage
+targets::tar_dir({
+  targets::tar_script(list(
+    targets::tar_target(raw, 1, description = "ingest"),
+    targets::tar_target(clean, raw + 1, description = "ingest"),
+    targets::tar_target(fit, clean * 2, description = "model"),
+    targets::tar_target(out, fit, description = "report")
+  ))
+  tar_ggplot(cluster_by = "description")
 })
 \dontshow{\}) # examplesIf}
 }

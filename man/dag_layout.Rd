@@ -4,12 +4,22 @@
 \alias{dag_layout}
 \title{Lay out a DAG for drawing}
 \usage{
-dag_layout(dag, style = style_metro())
+dag_layout(dag, style = style_metro(), cluster_by = NULL)
 }
 \arguments{
 \item{dag}{A \code{dag}, as returned by \code{\link[=as_dag]{as_dag()}} or \code{\link[=tar_dag]{tar_dag()}}.}
 
 \item{style}{A \code{\link[=style_metro]{style_metro()}} object.}
+
+\item{cluster_by}{\code{NULL} (the default), or the name of a node column. The
+nodes that share a value of it are placed together, in consecutive rows
+where the graph allows it, and get a box around their labels (see the
+\verb{cluster_*} fields of \code{\link[=style_metro]{style_metro()}}). A node with no value (\code{NA} or
+an empty string) is in no cluster. The labels of a cluster's nodes are
+lined up at its right-most one, with their leader lines extended to
+match. Unlike \code{collapse_by} of \code{\link[=tar_ggplot]{tar_ggplot()}} it keeps every node. The
+order of the rows no longer follows \code{networkx}, as it does by default,
+unless no node has a value or all share one.}
 }
 \value{
 A \code{dag_layout}: a classed list of
@@ -24,6 +34,17 @@ and \code{order} (dagviz's draw order, shared with \code{arcs}).
 \item \code{arcs}: one point path per arc (\code{id}), with \code{x}, \code{y}, \code{from}, \code{to}
 and \code{order}.
 \item \code{labels}: \code{name}, \code{label}, \code{x}, \code{y}.
+\item \code{clusters}: one row per box (no rows without \code{cluster_by}, or when no
+node has a value). A
+cluster whose nodes did not end up in consecutive rows has one box
+for each run of them. \code{id} (of the box), \code{cluster} (the value), \code{run}
+(1, 2, ... within the cluster), \code{node} (the box's first node),
+\code{xmin}, \code{xmax}, \code{ymin}, \code{ymax}, \code{title} (\code{TRUE} for the box that carries
+the cluster's title, its largest) and \code{title_x}, \code{title_y} (\code{NA} when
+\code{title} is \code{FALSE}, and in every row when \code{cluster_title} is \code{FALSE}).
+\item \code{cluster_paths}: the outline of each box, rounded at the corners
+(\code{cluster_radius} of \code{\link[=style_metro]{style_metro()}}), as a polygon - \code{id}, \code{x}, \code{y}
+and \code{order}.
 \item \code{edge_paths}: one full point path per graph edge - \code{from}, \code{to},
 \code{piece} (\code{"vline"}, \code{"arc"} or \code{"hline"}), \code{x}, \code{y}, and \code{order}
 (point order along the path) - used for \code{edge_color} other than
@@ -49,4 +70,11 @@ dag <- as_dag(data.frame(from = c("a", "a", "b"), to = c("b", "c", "c")))
 lay <- dag_layout(dag, style_metro())
 print(lay)
 lay$nodes
+
+# boxes around the labels of the nodes that share a value of a column
+nodes <- data.frame(name = c("a", "b", "c"), group = c("one", "two", "one"))
+dag <- as_dag(data.frame(from = c("a", "a"), to = c("b", "c")), nodes = nodes)
+lay <- dag_layout(dag, cluster_by = "group")
+lay$nodes$name # c moves up next to a
+lay$clusters
 }
