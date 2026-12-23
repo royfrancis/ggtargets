@@ -13,9 +13,10 @@
 \.quarto_ipynb$
 ^todo\.txt$
 ^\.pixi$
-^pixi\.toml$
+^pixi\.(toml|lock)$
 ^AGENTS\.md$
 ^\.claude$
 ^index\.md$
 ^conda\.recipe$
 ^output$
+^skills$
